@@ -3,6 +3,9 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: ["main"]
+  # Refreshes measured snow depth. Off the hour, when GitHub's queue is shorter.
+  schedule:
+    - cron: "17 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -32,12 +35,22 @@ jobs:
         run: yarn install --frozen-lockfile
 
       # Pull requests are gated by ci.yml; this is the gate on main itself, so
-      # a direct push or an unreviewed merge cannot deploy a broken build.
+      # a direct push or an unreviewed merge cannot deploy a broken build. The
+      # hourly run rebuilds a commit that already passed, so it skips the gate.
       - name: Typecheck
+        if: github.event_name != 'schedule'
         run: yarn typecheck
 
       - name: Run unit tests
+        if: github.event_name != 'schedule'
         run: yarn test
+
+      # With no readings at all, a scheduled run stops here and the last
+      # published ones stay up. A push still ships; the app falls back to the
+      # modelled figures until the next run.
+      - name: Collect measured snow depth
+        continue-on-error: ${{ github.event_name != 'schedule' }}
+        run: yarn build:station-snow
 
       - name: Build Next.js static export
         run: yarn build

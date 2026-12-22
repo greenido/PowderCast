@@ -4,6 +4,7 @@ import type { ProcessedWeatherData } from '@/lib/nwsTypes';
 import type { Resort } from '@/lib/types';
 import { calculateRideScore, getRideScoreLabel } from '@/lib/rideScore';
 import { snowLabel } from '@/lib/snowVocabulary';
+import type { StationSnow } from '@/lib/stationSnow';
 import { useUnits } from '@/hooks/useUnits';
 import { formatElevation, formatSnow, formatTemp, formatWind } from '@/lib/units';
 
@@ -11,6 +12,8 @@ interface TodaySummaryProps {
   weather: ProcessedWeatherData;
   resort: Resort;
   elevation: 'base' | 'summit';
+  /** Measured depth nearby; null where no station qualifies, undefined while loading. */
+  stationSnow: StationSnow | null | undefined;
 }
 
 interface Tile {
@@ -29,7 +32,7 @@ interface Tile {
  * Score the comparison view ranks by, plus the four inputs a rider checks
  * before committing — so the rest of the page is detail, not the headline.
  */
-export default function TodaySummary({ weather, resort, elevation }: TodaySummaryProps) {
+export default function TodaySummary({ weather, resort, elevation, stationSnow }: TodaySummaryProps) {
   const { units } = useUnits();
   const { score } = calculateRideScore(weather);
   const band = getRideScoreLabel(score);
@@ -42,12 +45,9 @@ export default function TodaySummary({ weather, resort, elevation }: TodaySummar
     {
       label: 'New snow 24h',
       value: formatSnow(weather.snow24h, units),
-      // What already fell outranks the 7-day total here: it is the one number
-      // on this tile that has actually happened, and it is still on the hill.
       detail:
-        weather.observedSnow48h !== null && weather.observedSnow48h >= 1
-          ? `${formatSnow(weather.observedSnow48h, units)} fell in the last 48h`
-          : `${formatSnow(weather.snow7day, units)} over 7 days`,
+        recentSnowDetail(weather, stationSnow, units) ??
+        `${formatSnow(weather.snow7day, units)} over 7 days`,
       tone: weather.powderAlert ? 'text-cyan-300' : undefined,
     },
     {
@@ -114,6 +114,27 @@ export default function TodaySummary({ weather, resort, elevation }: TodaySummar
       </dl>
     </section>
   );
+}
+
+/**
+ * What already fell outranks the 7-day total: it is still on the hill. A
+ * station's depth change wins over the model's estimate, including when it says
+ * nothing landed.
+ */
+function recentSnowDetail(
+  weather: ProcessedWeatherData,
+  stationSnow: StationSnow | null | undefined,
+  units: 'metric' | 'imperial'
+): string | null {
+  if (stationSnow === undefined) return null;
+
+  const change = stationSnow?.change48hIn ?? null;
+  if (change !== null) {
+    return change >= 1 ? `Depth up ${formatSnow(change, units)} in 48h, measured` : null;
+  }
+  return weather.pastSnow48h !== null && weather.pastSnow48h >= 1
+    ? `~${formatSnow(weather.pastSnow48h, units)} fell in 48h, modelled`
+    : null;
 }
 
 /**

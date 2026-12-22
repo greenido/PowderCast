@@ -82,11 +82,11 @@ export interface RiderConditions {
   snow7day: number;
 
   /**
-   * Snow that has ALREADY fallen, in inches. Null when no history is
+   * Snow the MODEL says has already fallen, in inches. Not a measurement. Null when no history is
    * available, which is not the same as none having fallen.
    */
-  observedSnow24h: number | null;
-  observedSnow48h: number | null;
+  pastSnow24h: number | null;
+  pastSnow48h: number | null;
 
   /** Model spread on the forecast totals. Null when only one model answered. */
   snowRange24h: SnowRange | null;
@@ -156,11 +156,12 @@ export function deriveConditions(
   const snow48h = mmToInches(sumOver(h.snowfallMm, t, now, 48));
   const snow7day = mmToInches(sumOver(h.snowfallMm, t, now, 168));
 
-  // What already fell. The series now reaches into the past for both providers
+  // What already fell, according to the model: these hours are in the past but
+  // nothing measured them. See lib/stationSnow.ts for readings. The series now reaches into the past for both providers
   // (natively for Open-Meteo, grafted for NWS), and a foot that landed
   // yesterday is still on the mountain this morning.
-  const observedSnow24h = inchesOrNull(sumBack(h.snowfallMm, t, now, 24));
-  const observedSnow48h = inchesOrNull(sumBack(h.snowfallMm, t, now, 48));
+  const pastSnow24h = inchesOrNull(sumBack(h.snowfallMm, t, now, 24));
+  const pastSnow48h = inchesOrNull(sumBack(h.snowfallMm, t, now, 48));
 
   // --- Snow quality -------------------------------------------------------
   // Weighted by snowfall so the classification reflects conditions while snow
@@ -197,8 +198,8 @@ export function deriveConditions(
     snow48h,
     snow7day,
 
-    observedSnow24h,
-    observedSnow48h,
+    pastSnow24h,
+    pastSnow48h,
 
     snowRange24h: snowRange(forecast, now, 24),
     snowRange7day: snowRange(forecast, now, 168),

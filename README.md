@@ -79,15 +79,17 @@ don't talk about it.)
 - **Snow line**: where the freezing level sits between base and summit. If it's
   in the middle, the top gets powder and the bottom gets a car wash. This is
   the most important number in the Alps and the maritime US ranges.
-- **Already fell**: observed snowfall over the past 48 hours. Everything else
-  on the page is a forecast; this is the only number that has already happened,
-  and a foot that landed yesterday is still on the mountain this morning.
+- **Already fell**: how much the snowpack grew over the past 48 hours, because a
+  foot that landed yesterday is still on the mountain this morning. Measured by
+  a nearby station at about 210 resorts; a model estimate, labelled as one,
+  everywhere else.
 - **Snow forecast**: 24h and 7-day totals with hourly detail, plus a 🚨
   **Powder Alert** at 6"+
 - **Model agreement**: two models run on every point, so a total reads as
   `8-14"` when they disagree and as one number when they don't. A single figure
   implies a precision nobody has.
-- **Base depth**: settled snow already on the ground
+- **Base depth**: settled snow already on the ground, measured where a station
+  qualifies and modelled elsewhere
 - **Wind & aspect**: which slopes are wind-loaded (deep) and which are scoured
   (firm enough to hear coming)
 - **Firn window**: spots the overnight-freeze, daytime-thaw spring corn cycle
@@ -156,6 +158,25 @@ NWS publishes neither snow depth nor history, so both are grafted on from
 Open-Meteo into the same hourly grid — one grid, one code path, no chance of the
 same number disagreeing with itself across views.
 
+### 📏 Measured snow
+
+Models can be badly wrong about snow on the ground, so
+`scripts/build-station-snow.js` collects real sensor readings every hour:
+
+| Where | Source | Licence |
+|---|---|---|
+| Western US | [USDA NRCS SNOTEL](https://wcc.sc.egov.usda.gov/) | Public domain |
+| Switzerland and nearby | [WSL Institute for Snow and Avalanche Research SLF](https://www.slf.ch) | CC BY 4.0 |
+| Tirol and nearby | [Datenquelle: Land Tirol - data.tirol.gv.at](https://data.tirol.gv.at) | CC BY 4.0 |
+
+A station counts if it is within 10 km of the resort's base or summit and sits
+within its vertical range, give or take a few hundred feet. Readings over 12
+hours old are ignored and the app falls back to the model. The Ride Score does
+not use these readings.
+
+The hourly run is a schedule in `deploy.yml`. GitHub switches schedules off
+after 60 days without a commit; re-enable it from the Actions tab.
+
 Resort data comes from [OpenSkiMap](https://openskimap.org), an open dataset
 built from OpenStreetMap that includes real piste elevations.
 
@@ -204,6 +225,7 @@ lib/
   units.ts               Unit-system-aware formatting
   snowVocabulary.ts      Region-specific snow terminology
   passes.ts              Ski pass metadata and filtering
+  stationSnow.ts         Measured snow depth, validated and aged out
 data/passes.json         Ikon / Epic / Mountain Collective rosters
 data/webcams.json        Curated webcam overlay
 scripts/build-resorts.js Regenerates public/resorts.json from OpenSkiMap
@@ -290,6 +312,7 @@ Midwest Epic hills are), its upstream name changed, or it left the pass.
 | `yarn test:network` | Live contract tests (hits the network) |
 | `yarn build:resorts` | Regenerate `public/resorts.json` from OpenSkiMap |
 | `yarn build:resorts --refresh` | Re-download the source dataset first |
+| `yarn build:station-snow` | Collect measured snow depth into `public/station-snow.json` (not committed) |
 | `yarn verify:passes` | Check every pass entry still matches a resort |
 | `yarn generate:icons` | Rebuild the favicon and app icons |
 
@@ -349,7 +372,9 @@ Deeper notes are in [`docs/`](docs/), including the [Pro View](docs/PRO_VIEW.md)
 ## 📄 License & fine print
 
 Educational project. Weather data: NOAA/NWS (public domain) and
-[Open-Meteo](https://open-meteo.com) (CC BY 4.0). Resort data:
+[Open-Meteo](https://open-meteo.com) (CC BY 4.0). Measured snow: USDA NRCS,
+WSL Institute for Snow and Avalanche Research SLF and Land Tirol (see above).
+Resort data:
 [OpenSkiMap](https://openskimap.org) / OpenStreetMap contributors (ODbL).
 Map tiles: [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
 

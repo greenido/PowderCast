@@ -22,6 +22,7 @@ import WindAspectCard from '@/components/WindAspectCard';
 import TodaySummary from '@/components/TodaySummary';
 import ResortWeekStrip from '@/components/ResortWeekStrip';
 import DashboardSection from '@/components/DashboardSection';
+import { useStationSnow } from '@/hooks/useStationSnow';
 import { useUnits } from '@/hooks/useUnits';
 import { formatSnow, formatTemp, formatWind } from '@/lib/units';
 
@@ -50,6 +51,7 @@ export default function WeatherDashboard({
   loading,
 }: WeatherDashboardProps) {
   const { units } = useUnits();
+  const stationSnow = useStationSnow(selectedResort.id, lastFetchTime);
 
   return (
     <>
@@ -65,6 +67,7 @@ export default function WeatherDashboard({
               weather={weatherData}
               resort={selectedResort}
               elevation={elevation}
+              stationSnow={stationSnow}
             />
             <ResortWeekStrip resort={selectedResort} />
           </div>
@@ -99,11 +102,16 @@ export default function WeatherDashboard({
                   freezingLevelFt={weatherData.freezingLevelFt}
                   resort={selectedResort}
                 />
-                <RecentSnowCard
-                  observedSnow24h={weatherData.observedSnow24h}
-                  observedSnow48h={weatherData.observedSnow48h}
-                />
-                <BaseDepthCard snowDepthIn={weatherData.snowDepthIn} />
+                {stationSnow !== undefined && (
+                  <>
+                    <RecentSnowCard
+                      pastSnow24h={weatherData.pastSnow24h}
+                      pastSnow48h={weatherData.pastSnow48h}
+                      reading={stationSnow}
+                    />
+                    <BaseDepthCard snowDepthIn={weatherData.snowDepthIn} reading={stationSnow} />
+                  </>
+                )}
               </div>
               <HourlySnowForecast
                 hourlyData={weatherData.hourlySnowForecast}
