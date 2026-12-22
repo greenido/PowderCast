@@ -503,11 +503,11 @@ function supplementBody(startOffsetHours: number, count: number) {
     }
 
     const derived = deriveConditions(merged, NOW);
-    assert.ok(derived.observedSnow48h !== null, 'observed snow must be known');
+    assert.ok(derived.pastSnow48h !== null, 'observed snow must be known');
     // 48h at 10mm/h = 480mm ≈ 18.9in.
     assert.ok(
-      Math.abs(derived.observedSnow48h! - 480 / 25.4) < 0.5,
-      `expected ~18.9in observed, got ${derived.observedSnow48h}`
+      Math.abs(derived.pastSnow48h! - 480 / 25.4) < 0.5,
+      `expected ~18.9in observed, got ${derived.pastSnow48h}`
     );
   });
 
@@ -530,7 +530,7 @@ function supplementBody(startOffsetHours: number, count: number) {
     const forecast = nwsLike(-4, 1, 5);
     const merged = await withSnowDepthAndHistory(forecast, { lat: 39.2, lon: -120.2 });
     assert.equal(merged.hourly.time.length, forecast.hourly.time.length);
-    assert.equal(deriveConditions(merged, NOW).observedSnow48h, null);
+    assert.equal(deriveConditions(merged, NOW).pastSnow48h, null);
   });
 
   await testAsync('a thrown supplement does not take the forecast down', async () => {

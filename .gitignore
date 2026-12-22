@@ -42,3 +42,4 @@ blog-post-1.md
 
 # generated / downloaded data
 /.cache
+/public/station-snow.json
