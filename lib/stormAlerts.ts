@@ -83,14 +83,13 @@ export function isActive(alert: StormAlert, now: number): boolean {
 
 /** " from Thu 10 AM until Sun 10 AM", in the resort's own time. */
 export function formatAlertTime(alert: StormAlert, timezone: string, now: number): string {
-  const format = new Intl.DateTimeFormat('en-US', {
-    weekday: 'short',
-    hour: 'numeric',
-    timeZone: timezone,
-  });
-  const from =
-    alert.starts !== null && alert.starts > now ? ` from ${format.format(alert.starts)}` : '';
-  return from + (alert.ends !== null ? ` until ${format.format(alert.ends)}` : '');
+  // Formatted apart, because browsers differ on "Thu 10 AM" and "Thu, 10 AM".
+  const part = (options: Intl.DateTimeFormatOptions, ms: number) =>
+    new Intl.DateTimeFormat('en-US', { ...options, timeZone: timezone }).format(ms);
+  const format = (ms: number) => `${part({ weekday: 'short' }, ms)} ${part({ hour: 'numeric' }, ms)}`;
+
+  const from = alert.starts !== null && alert.starts > now ? ` from ${format(alert.starts)}` : '';
+  return from + (alert.ends !== null ? ` until ${format(alert.ends)}` : '');
 }
 
 /**
