@@ -14,7 +14,7 @@ import type { HourlySeries, FieldCoverage } from '@/lib/types';
 const HOUR_MS = 3_600_000;
 
 /** Indices of hours falling within [from, from + hours). */
-function windowIndices(times: number[], from: number, hours: number): number[] {
+export function windowIndices(times: number[], from: number, hours: number): number[] {
   const end = from + hours * HOUR_MS;
   const indices: number[] = [];
   for (let i = 0; i < times.length; i++) {

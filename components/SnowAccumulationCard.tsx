@@ -1,9 +1,9 @@
 'use client';
 
 import { CloudIcon } from '@heroicons/react/24/solid';
-import { formatSnow } from '@/lib/units';
+import { formatSnow, formatSnowRange } from '@/lib/units';
 import { useUnits } from '@/hooks/useUnits';
-import type { SnowRange } from '@/lib/conditions';
+import type { SnowRange } from '@/lib/snowRange';
 import type { UnitSystem } from '@/lib/units';
 
 interface SnowAccumulationCardProps {
@@ -39,12 +39,8 @@ function Total({
 }) {
   if (range && !range.agree) {
     return (
-      <div className={`metric-large ${tone}`}>
-        <span className="whitespace-nowrap">
-          {formatSnow(range.lowIn, units)}
-          <span className="px-1 text-gray-500">–</span>
-          {formatSnow(range.highIn, units)}
-        </span>
+      <div className={`whitespace-nowrap text-2xl font-bold sm:text-3xl ${tone}`}>
+        {formatSnowRange(range.lowIn, range.highIn, units)}
       </div>
     );
   }
@@ -102,7 +98,7 @@ export default function SnowAccumulationCard({
 
               {spread ? (
                 <p className="mt-3 text-[11px] leading-snug text-amber-300/80">
-                  ⚖️ {spread.models} models disagree on this storm — treat the range as the
+                  ⚖️ {spread.models} models disagree on the total — treat the range as the
                   forecast, not the middle of it.
                 </p>
               ) : (

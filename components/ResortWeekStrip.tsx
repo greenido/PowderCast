@@ -2,14 +2,29 @@
 
 import type { Resort } from '@/lib/types';
 import { usePlanner } from '@/hooks/usePlanner';
-import { scoreTone } from '@/lib/planner';
+import { scoreTone, type DayOutlook } from '@/lib/planner';
 import { useUnits } from '@/hooks/useUnits';
-import { formatSnow } from '@/lib/units';
+import DaySnow, { describeDaySnow, hasSnowToShow } from '@/components/DaySnow';
+import { formatSnow, formatSnowRange, type UnitSystem } from '@/lib/units';
 
 function dayLabel(timestamp: number, timezone: string, options: Intl.DateTimeFormatOptions) {
   return new Intl.DateTimeFormat('en-US', { ...options, timeZone: timezone }).format(
     new Date(timestamp)
   );
+}
+
+/** The best day in a sentence, including whether to believe it. */
+function verdict(best: DayOutlook, timezone: string, units: UnitSystem): string {
+  const day = dayLabel(best.timestamp, timezone, { weekday: 'long' });
+  const range = best.snowRange;
+  if (!range || !hasSnowToShow(best)) return `Best day: ${day}.`;
+  if (range.agree) {
+    return `Best day: ${day}. ${range.models} models agree on about ${formatSnow(best.snowfallIn, units)}.`;
+  }
+  const spread = formatSnowRange(range.lowIn, range.highIn, units);
+  return range.split
+    ? `Best day: ${day}, but don't bank on it. ${range.models} models range from ${spread}.`
+    : `Best day: ${day}. ${range.models} models say ${spread}.`;
 }
 
 /**
@@ -40,7 +55,7 @@ export default function ResortWeekStrip({ resort }: { resort: Resort }) {
   }
 
   const { days, best } = outlook;
-  const maxSnow = Math.max(...days.map((d) => d.snowfallIn), 1);
+  const maxSnow = Math.max(...days.map((d) => d.snowRange?.highIn ?? d.snowfallIn), 1);
 
   return (
     <section className="glass-card" aria-label={`The week at ${resort.name}`}>
@@ -71,7 +86,9 @@ export default function ResortWeekStrip({ resort }: { resort: Resort }) {
           const tone = scoreTone(day.score);
           // Same bar as the planner grid's outline: the best day, if it is any good.
           const isBest = best?.dayKey === day.dayKey && day.score >= 45;
-          const snow = day.snowfallIn >= 0.5 ? formatSnow(day.snowfallIn, units) : null;
+          const low = day.snowRange?.lowIn ?? day.snowfallIn;
+          const high = day.snowRange?.highIn ?? day.snowfallIn;
+          const showSnow = hasSnowToShow(day);
 
           return (
             <li
@@ -79,19 +96,25 @@ export default function ResortWeekStrip({ resort }: { resort: Resort }) {
               className={`flex flex-col items-center rounded-lg bg-white/5 py-2 text-center ${
                 isBest ? 'ring-2 ring-inset ring-cyan-400/60' : ''
               }`}
-              title={`${tone.label} · score ${day.score}/100${snow ? ` · ${snow} snow` : ''}`}
+              title={`${tone.label} · score ${day.score}/100${showSnow ? ` · ${describeDaySnow(day, units)}` : ''}`}
             >
               <span className="text-[11px] font-semibold uppercase text-gray-400">{weekday}</span>
               <span className="text-[10px] text-gray-500">{date}</span>
 
-              {/* Snow bar, scaled to the snowiest day of the week. */}
-              <span className="mt-1.5 flex h-8 w-2.5 items-end overflow-hidden rounded-full bg-white/5">
+              {/* Snow bar: solid up to the lowest model, faint up to the highest. */}
+              <span className="mt-1.5 relative h-8 w-2.5 overflow-hidden rounded-full bg-white/5">
                 <span
-                  className="w-full rounded-full bg-cyan-400/80"
-                  style={{ height: `${Math.round((day.snowfallIn / maxSnow) * 100)}%` }}
+                  className="absolute inset-x-0 bottom-0 bg-cyan-400/30"
+                  style={{ height: `${Math.round((high / maxSnow) * 100)}%` }}
+                />
+                <span
+                  className="absolute inset-x-0 bottom-0 bg-cyan-400/80"
+                  style={{ height: `${Math.round((low / maxSnow) * 100)}%` }}
                 />
               </span>
-              <span className="h-4 text-[10px] font-semibold leading-4 text-cyan-300">{snow}</span>
+              <span className="h-4 text-[10px] font-semibold leading-4">
+                {showSnow && <DaySnow day={day} units={units} tone="text-cyan-300" compact />}
+              </span>
 
               <span
                 className={`mt-0.5 w-9 rounded-md py-0.5 text-xs font-bold tabular-nums sm:w-10 sm:text-sm ${tone.bg} ${tone.text}`}
@@ -102,6 +125,14 @@ export default function ResortWeekStrip({ resort }: { resort: Resort }) {
           );
         })}
       </ol>
+
+      {best && best.score >= 45 && (
+        <p className="mt-3 text-sm text-gray-200">{verdict(best, resort.timezone, units)}</p>
+      )}
+      <p className="mt-1 text-[11px] text-gray-400">
+        Snow in {units === 'metric' ? 'cm' : 'inches'}, lowest to highest model.{' '}
+        <span className="text-amber-300">?</span> means they disagree on whether it is a big day.
+      </p>
     </section>
   );
 }

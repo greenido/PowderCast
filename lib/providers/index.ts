@@ -3,6 +3,7 @@ import type { NormalizedForecast } from '@/lib/types';
 import { NWSProvider } from './nws';
 import { OpenMeteoProvider } from './openMeteo';
 import { applyElevationCorrection } from '@/lib/lapseRate';
+import { attachSnowModels, fetchSnowModels } from './snowModels';
 import { fetchSupplement, graftSupplement, type SupplementData } from './supplement';
 
 export type { WeatherProvider, ForecastRequest } from './types';
@@ -63,6 +64,9 @@ export async function fetchForecast(
     }));
   if (!primary.suppliesSnowDepthAndHistory) startSupplement();
 
+  // Same reasoning: started now, never rejects, and shared with the fallback.
+  const snowModels = fetchSnowModels(request);
+
   const serve = async (provider: WeatherProvider) => {
     const forecast = await provider.fetchForecast(request);
 
@@ -74,9 +78,11 @@ export async function fetchForecast(
     // NWS has neither snow depth nor history. Grafted on after the elevation
     // correction, because neither is something a lapse rate should touch:
     // settled depth is a measurement, not a forecast temperature.
-    if (provider.suppliesSnowDepthAndHistory) return corrected;
+    const complete = provider.suppliesSnowDepthAndHistory
+      ? corrected
+      : graftSupplement(corrected, await startSupplement());
 
-    return graftSupplement(corrected, await startSupplement());
+    return attachSnowModels(complete, await snowModels);
   };
 
   try {

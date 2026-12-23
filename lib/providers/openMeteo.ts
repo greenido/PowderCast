@@ -1,5 +1,5 @@
 import type { WeatherProvider, ForecastRequest } from './types';
-import type { NormalizedForecast, HourlySeries, ModelSeries } from '@/lib/types';
+import type { NormalizedForecast, HourlySeries } from '@/lib/types';
 import { emptyHourlySeries } from '@/lib/types';
 import { fetchWithRetry } from '@/lib/fetchWithRetry';
 import { measureCoverage } from '@/lib/series';
@@ -251,21 +251,6 @@ export class OpenMeteoProvider implements WeatherProvider {
       snowDepthCm: field('snow_depth', 100),
     };
 
-    // Keep each model's snowfall so the UI can show a range where they
-    // disagree. Only worth reporting when at least two actually answered.
-    const ensemble: ModelSeries[] = [];
-    if (regional) {
-      for (const [model, label] of [
-        [regional.model, regional.label],
-        [GLOBAL_MODEL, GLOBAL_LABEL],
-      ] as const) {
-        const snowfallMm = scale(pick(h, 'snowfall', model), 10);
-        if (snowfallMm.some((v) => v !== null)) {
-          ensemble.push({ model, label, snowfallMm });
-        }
-      }
-    }
-
     return {
       source: 'open-meteo',
       model: regional
@@ -276,7 +261,6 @@ export class OpenMeteoProvider implements WeatherProvider {
       elevationM: normalizeElevation(json.elevation) ?? elevationM ?? null,
       location: { timezone: timezone ?? json.timezone },
       hourly,
-      ensemble: ensemble.length > 1 ? ensemble : undefined,
       coverage: measureCoverage(hourly),
       fetchedAt: Date.now(),
       attribution: 'Open-Meteo.com (CC BY 4.0)',

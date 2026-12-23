@@ -4,7 +4,8 @@ import type { Resort } from '@/lib/types';
 import { usePlanner } from '@/hooks/usePlanner';
 import { bestPerDay, scoreTone, type DayOutlook, type ResortOutlook } from '@/lib/planner';
 import { useUnits } from '@/hooks/useUnits';
-import { formatDistance, formatSnow, formatWind } from '@/lib/units';
+import { formatDistance, formatWind } from '@/lib/units';
+import DaySnow, { describeDaySnow, hasSnowToShow } from '@/components/DaySnow';
 import { PassBadgeList } from '@/components/PassBadge';
 import { ArrowPathIcon } from '@heroicons/react/24/solid';
 
@@ -161,6 +162,11 @@ export default function PlannerGrid({ resorts, title, onSelectResort, distances 
           );
         })}
       </div>
+      <p className="text-center text-[11px] text-gray-400">
+        Snow in {units === 'metric' ? 'cm' : 'inches'}. A range is the lowest and highest of the
+        models; <span className="text-amber-300">?</span> means they disagree on whether it is a
+        big day. Scores use the main forecast.
+      </p>
     </div>
   );
 }
@@ -197,12 +203,12 @@ function DayCell({
         className={`rounded-lg px-1 py-2.5 text-center sm:px-2 ${tone.bg} ${
           isBest ? 'ring-2 ring-inset ring-cyan-400/60' : ''
         }`}
-        title={`${tone.label} · score ${day.score}/100 · gusts to ${formatWind(day.maxGustMph, units)}`}
+        title={`${tone.label} · score ${day.score}/100 · ${describeDaySnow(day, units)} · gusts to ${formatWind(day.maxGustMph, units)}`}
       >
         <div className={`text-sm font-bold tabular-nums ${tone.text}`}>{day.score}</div>
-        {day.snowfallIn >= 0.5 && (
-          <div className="mt-0.5 text-[11px] font-semibold text-white">
-            {formatSnow(day.snowfallIn, units)}
+        {hasSnowToShow(day) && (
+          <div className="mt-0.5 text-[10px] font-semibold sm:text-[11px]">
+            <DaySnow day={day} units={units} tone="text-white" compact />
           </div>
         )}
         {day.maxGustMph >= 40 && (
@@ -257,9 +263,9 @@ function BestPerDay({
                 <span className="min-w-0 flex-1 truncate text-sm font-semibold text-white">
                   {resort.name}
                 </span>
-                {day.snowfallIn >= 0.5 && (
-                  <span className="shrink-0 text-xs font-semibold text-cyan-300">
-                    {formatSnow(day.snowfallIn, units)}
+                {hasSnowToShow(day) && (
+                  <span className="shrink-0 text-xs font-semibold">
+                    <DaySnow day={day} units={units} tone="text-cyan-300" />
                   </span>
                 )}
                 <span

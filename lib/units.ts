@@ -77,6 +77,27 @@ export function formatSnow(inches: number, units: UnitSystem): string {
   return `${Math.round(inches)}"`;
 }
 
+/**
+ * A snow total as a range, e.g. `4–10"` or `10–26 cm`.
+ *
+ * `compact` drops the metric unit for grid cells about 40px wide, where the
+ * surrounding view states it. Collapses to one number when both ends round to
+ * the same figure.
+ */
+export function formatSnowRange(
+  lowIn: number,
+  highIn: number,
+  units: UnitSystem,
+  compact = false
+): string {
+  const whole = (inches: number) =>
+    Math.round(units === 'metric' ? inches * CM_PER_INCH : inches);
+  const low = whole(lowIn);
+  const high = whole(highIn);
+  const suffix = units === 'imperial' ? '"' : compact ? '' : ' cm';
+  return low === high ? `${low}${suffix}` : `${low}–${high}${suffix}`;
+}
+
 export function snowValue(inches: number, units: UnitSystem): number {
   const value = units === 'metric' ? inches * CM_PER_INCH : inches;
   return value < 10 ? Math.round(value * 10) / 10 : Math.round(value);

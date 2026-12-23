@@ -21,15 +21,16 @@ import {
   hasWindHoldRisk,
 } from '@/lib/snowLogic';
 import type { SnowQuality } from '@/lib/snowLogic';
+import { snowRangeAt, type SnowRange } from '@/lib/snowRange';
 import {
   sumOver,
-  sumOverOrNull,
   sumBack,
   maxOver,
   minOver,
   avgOver,
   valueAt,
   snowWeightedTempC,
+  windowIndices,
 } from '@/lib/series';
 
 export interface HourlySnowData {
@@ -39,27 +40,6 @@ export interface HourlySnowData {
   temperature: number; // °F
   windSpeed: number; // mph
   snowQuality: SnowQuality;
-}
-
-/**
- * How far apart the models are on a snow total.
- *
- * A single number implies a confidence nobody has. Two models agreeing on 10in
- * is a different decision from one saying 4in and another 16in, and the second
- * case is exactly when someone is weighing a three-hour drive.
- */
-export interface SnowRange {
-  lowIn: number;
-  highIn: number;
-  /** How many models contributed a figure. */
-  models: number;
-  /**
-   * True when the spread is tight enough that showing one number is honest.
-   * Within an inch, or within 30% of the mean -- forecasting 9-11in and
-   * forecasting 2-14in are not the same claim, but nor is an inch of daylight
-   * worth cluttering a card over.
-   */
-  agree: boolean;
 }
 
 /**
@@ -201,8 +181,8 @@ export function deriveConditions(
     pastSnow24h,
     pastSnow48h,
 
-    snowRange24h: snowRange(forecast, now, 24),
-    snowRange7day: snowRange(forecast, now, 168),
+    snowRange24h: snowRangeAt(forecast, windowIndices(t, now, 24)),
+    snowRange7day: snowRangeAt(forecast, windowIndices(t, now, 168)),
 
     // Absent coverage means a provider that predates the measurement, not a
     // gap, so the optimistic default is the correct one.
@@ -241,41 +221,6 @@ export function deriveConditions(
 
 function inchesOrNull(mm: number | null): number | null {
   return mm === null ? null : mmToInches(mm);
-}
-
-/**
- * Range of model totals over a window.
- *
- * Models with no data in the window are dropped rather than counted as zero:
- * AROME HD publishes no snowfall at all, and treating its silence as "0 in"
- * would report a 0-12in spread on a day every model that answered called a
- * foot of snow.
- */
-function snowRange(
-  forecast: NormalizedForecast,
-  now: number,
-  hours: number
-): SnowRange | null {
-  const ensemble = forecast.ensemble;
-  if (!ensemble || ensemble.length < 2) return null;
-
-  const totals: number[] = [];
-  for (const member of ensemble) {
-    const mm = sumOverOrNull(member.snowfallMm, forecast.hourly.time, now, hours);
-    if (mm !== null) totals.push(mmToInches(mm));
-  }
-  if (totals.length < 2) return null;
-
-  const lowIn = Math.min(...totals);
-  const highIn = Math.max(...totals);
-  const mean = totals.reduce((a, b) => a + b, 0) / totals.length;
-
-  return {
-    lowIn,
-    highIn,
-    models: totals.length,
-    agree: highIn - lowIn <= Math.max(1, mean * 0.3),
-  };
 }
 
 function buildHourly(

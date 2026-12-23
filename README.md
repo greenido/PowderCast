@@ -85,9 +85,10 @@ don't talk about it.)
   everywhere else.
 - **Snow forecast**: 24h and 7-day totals with hourly detail, plus a 🚨
   **Powder Alert** at 6"+
-- **Model agreement**: two models run on every point, so a total reads as
-  `8-14"` when they disagree and as one number when they don't. A single figure
-  implies a precision nobody has.
+- **Model agreement**: four independent global models run on every point, plus
+  NWS in the US, so a total reads as `8–14"` when they disagree and as one
+  number when they don't. The planner does this per day, and marks a day with
+  `?` when the models can't agree whether it's a big one.
 - **Base depth**: settled snow already on the ground, measured where a station
   qualifies and modelled elsewhere
 - **Wind & aspect**: which slopes are wind-loaded (deep) and which are scoured
@@ -212,6 +213,7 @@ lib/
   providers/             WeatherProvider implementations + routing
     nws.ts               US National Weather Service
     openMeteo.ts         Global, regional high-res model + global model merge
+    snowModels.ts        Independent models, for the snow range
     supplement.ts        Snow depth and history for providers without them
   types.ts               Resort + the normalized SI forecast model
   conditions.ts          Normalized SI → rider-facing display model
@@ -225,6 +227,7 @@ lib/
   units.ts               Unit-system-aware formatting
   snowVocabulary.ts      Region-specific snow terminology
   passes.ts              Ski pass metadata and filtering
+  snowRange.ts           How far the models disagree
   stationSnow.ts         Measured snow depth, validated and aged out
 data/passes.json         Ikon / Epic / Mountain Collective rosters
 data/webcams.json        Curated webcam overlay
