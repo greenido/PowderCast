@@ -1,7 +1,8 @@
 import type { WeatherProvider, ForecastRequest } from './types';
 import type { NormalizedForecast, HourlySeries } from '@/lib/types';
 import { emptyHourlySeries } from '@/lib/types';
-import { fetchWithRetry } from '@/lib/fetchWithRetry';
+import { openMeteoFetch } from './openMeteoFetch';
+import { globalModelSlug, oldestRun } from './modelRun';
 import { measureCoverage } from '@/lib/series';
 
 const API_BASE = 'https://api.open-meteo.com/v1/forecast';
@@ -62,6 +63,8 @@ const HOURLY_FIELDS = [
 interface RegionalModel {
   model: string;
   label: string;
+  /** Open-Meteo's metadata name, for the run time. */
+  runSlug: string;
   bounds: { minLat: number; maxLat: number; minLon: number; maxLon: number };
 }
 
@@ -73,22 +76,26 @@ const REGIONAL_MODELS: RegionalModel[] = [
     // French Alps (incl. the Mont Blanc massif) and the Pyrenees/Andorra.
     model: 'meteofrance_arome_france_hd',
     label: 'Météo-France AROME HD (1.5km)',
+    runSlug: 'meteofrance_arome_france_hd',
     bounds: { minLat: 41.0, maxLat: 51.5, minLon: -5.5, maxLon: 7.7 },
   },
   {
     // Switzerland, Austria, Bavaria, Dolomites.
     model: 'dwd_icon_d2',
     label: 'DWD ICON-D2 (2km)',
+    runSlug: 'dwd_icon_d2',
     bounds: { minLat: 45.0, maxLat: 49.5, minLon: 5.5, maxLon: 17.0 },
   },
   {
     model: 'jma_seamless',
     label: 'JMA Seamless (5km)',
+    runSlug: 'jma_msm',
     bounds: { minLat: 24.0, maxLat: 46.0, minLon: 122.0, maxLon: 146.0 },
   },
   {
     model: 'metno_seamless',
     label: 'MET Norway Nordic (1km)',
+    runSlug: 'metno_nordic_pp',
     bounds: { minLat: 55.0, maxLat: 71.5, minLon: 4.0, maxLon: 32.0 },
   },
 ];
@@ -200,8 +207,14 @@ export class OpenMeteoProvider implements WeatherProvider {
       params.set('models', `${regional.model},${GLOBAL_MODEL}`);
     }
 
+    // Alongside the forecast, not after it. Never rejects.
+    const issued = oldestRun(
+      [...(regional ? [regional.runSlug] : []), globalModelSlug(lon)],
+      signal
+    );
+
     const url = `${API_BASE}?${params.toString()}`;
-    const res = await fetchWithRetry(url, { signal });
+    const res = await openMeteoFetch(url, { signal });
     if (!res.ok) {
       throw new Error(`Open-Meteo request failed: ${res.status}`);
     }
@@ -263,6 +276,7 @@ export class OpenMeteoProvider implements WeatherProvider {
       hourly,
       coverage: measureCoverage(hourly),
       fetchedAt: Date.now(),
+      issuedAt: await issued,
       attribution: 'Open-Meteo.com (CC BY 4.0)',
       sourceUrl: url,
     };

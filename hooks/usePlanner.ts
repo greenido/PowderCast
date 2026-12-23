@@ -5,6 +5,9 @@ import type { Resort } from '@/lib/types';
 import { fetchForecast } from '@/lib/providers';
 import { resortPoint } from '@/lib/resortGeo';
 import { buildOutlook, rankOutlooks, type ResortOutlook } from '@/lib/planner';
+import { ageOf } from '@/hooks/useForecast';
+import { useAutoRefresh } from '@/hooks/useAutoRefresh';
+import { oldest, type Freshness } from '@/lib/freshness';
 import { forecastKey, readForecast, writeForecast } from '@/lib/forecastCache';
 
 /** True when a rejection is this hook cancelling its own request. */
@@ -27,6 +30,7 @@ function isAbort(err: unknown): boolean {
  */
 export function usePlanner(resorts: Resort[], days = 7, concurrency = 4) {
   const [outlooks, setOutlooks] = useState<ResortOutlook[]>([]);
+  const [ages, setAges] = useState<Record<string, Freshness>>({});
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const requestId = useRef(0);
@@ -50,6 +54,7 @@ export function usePlanner(resorts: Resort[], days = 7, concurrency = 4) {
       setErrors({});
 
       const results: ResortOutlook[] = [];
+      const resultAges: Record<string, Freshness> = {};
       const failures: Record<string, string> = {};
       const pending: Resort[] = [];
 
@@ -58,8 +63,10 @@ export function usePlanner(resorts: Resort[], days = 7, concurrency = 4) {
       // grid would still be labelled with the day it was built on.
       for (const resort of resorts) {
         const hit = force ? null : readForecast(forecastKey(resort.id, 'mid'));
-        if (hit) results.push(buildOutlook(resort, hit.forecast, Date.now(), days));
-        else pending.push(resort);
+        if (hit) {
+          results.push(buildOutlook(resort, hit.forecast, Date.now(), days));
+          resultAges[resort.id] = ageOf(hit.forecast, hit.timestamp);
+        } else pending.push(resort);
       }
 
       let cursor = 0;
@@ -85,6 +92,7 @@ export function usePlanner(resorts: Resort[], days = 7, concurrency = 4) {
             });
             const now = Date.now();
             results.push(buildOutlook(resort, forecast, now, days));
+            resultAges[resort.id] = ageOf(forecast, now);
             writeForecast(forecastKey(resort.id, 'mid'), forecast, now);
           } catch (err) {
             if (isAbort(err)) return;
@@ -92,6 +100,7 @@ export function usePlanner(resorts: Resort[], days = 7, concurrency = 4) {
             const stale = readForecast(forecastKey(resort.id, 'mid'), Infinity);
             if (stale) {
               results.push(buildOutlook(resort, stale.forecast, Date.now(), days));
+              resultAges[resort.id] = ageOf(stale.forecast, stale.timestamp);
             } else {
               failures[resort.id] = err instanceof Error ? err.message : 'Failed to load';
             }
@@ -105,7 +114,11 @@ export function usePlanner(resorts: Resort[], days = 7, concurrency = 4) {
 
       if (id !== requestId.current || controller.signal.aborted) return;
 
-      setOutlooks(rankOutlooks(results));
+      // Rows whose refresh failed stay as they were; see useMultiForecast.
+      setOutlooks((prev) =>
+        rankOutlooks([...results, ...prev.filter((o) => o.resort.id in failures)])
+      );
+      setAges((prev) => ({ ...prev, ...resultAges }));
       setErrors(failures);
       setLoading(false);
     },
@@ -119,5 +132,14 @@ export function usePlanner(resorts: Resort[], days = 7, concurrency = 4) {
 
   useEffect(() => () => inFlight.current?.abort(), []);
 
-  return { outlooks, loading, errors, refresh: () => load(true) };
+  const freshness = oldest(outlooks.flatMap((o) => ages[o.resort.id] ?? []));
+
+  // See useMultiForecast: refetches only what the cache has let expire, and
+  // rebuilds the rest so the grid moves on at midnight.
+  useAutoRefresh(() => load(false), undefined, freshness?.fetchedAt ?? null);
+
+  const shown = new Set(outlooks.map((o) => o.resort.id));
+  const shownErrors = Object.fromEntries(Object.entries(errors).filter(([id]) => !shown.has(id)));
+
+  return { outlooks, loading, errors: shownErrors, refresh: () => load(true), freshness };
 }

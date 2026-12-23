@@ -226,6 +226,10 @@ export default function ProView({ forecast }: ProViewProps) {
           label: 'Series end',
           value: t.length ? new Date(t[t.length - 1]).toLocaleString() : NA,
         },
+        {
+          label: 'Issued',
+          value: forecast.issuedAt ? new Date(forecast.issuedAt).toLocaleString() : NA,
+        },
         { label: 'Fetched', value: new Date(forecast.fetchedAt).toLocaleString() },
         { label: 'Attribution', value: forecast.attribution },
       ],

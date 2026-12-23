@@ -7,6 +7,7 @@ import {
   sumAccumulationForward,
   getAverageForward,
 } from '@/lib/nwsProcessing';
+import { plausibleIssueTime } from '@/lib/freshness';
 import { measureCoverage } from '@/lib/series';
 import type { NWSGridDataValue } from '@/lib/nwsTypes';
 
@@ -276,6 +277,7 @@ export class NWSProvider implements WeatherProvider {
       coverage: measureCoverage(hourly),
       narrative: periods,
       fetchedAt: Date.now(),
+      issuedAt: plausibleIssueTime(Date.parse(props.updateTime ?? '')),
       attribution: 'NOAA / National Weather Service',
       sourceUrl: gridUrl,
     };

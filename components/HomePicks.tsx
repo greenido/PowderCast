@@ -1,6 +1,7 @@
 'use client';
 
 import type { Resort } from '@/lib/types';
+import { FreshnessLine } from '@/components/DataFreshness';
 import { useMultiForecast } from '@/hooks/useForecast';
 import { usePlanner } from '@/hooks/usePlanner';
 import { useUnits } from '@/hooks/useUnits';
@@ -46,7 +47,7 @@ export default function HomePicks({
   seeAllLabel,
   onSeeAll,
 }: HomePicksProps) {
-  const { data, errors, loading } = useMultiForecast(resorts);
+  const { data, errors, loading, freshness } = useMultiForecast(resorts);
   const { outlooks } = usePlanner(withBestDay ? resorts : []);
   const { units } = useUnits();
 
@@ -137,6 +138,11 @@ export default function HomePicks({
           );
         })}
       </ol>
+      {freshness && (
+        <div className="border-t border-white/5 px-4 py-2.5 sm:px-6">
+          <FreshnessLine freshness={freshness} />
+        </div>
+      )}
     </section>
   );
 }

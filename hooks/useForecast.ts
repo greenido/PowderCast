@@ -7,6 +7,8 @@ import type { NormalizedForecast } from '@/lib/types';
 import { deriveConditions } from '@/lib/conditions';
 import { fetchForecast } from '@/lib/providers';
 import { resortPoint } from '@/lib/resortGeo';
+import { useAutoRefresh } from '@/hooks/useAutoRefresh';
+import { oldest, type Freshness } from '@/lib/freshness';
 import {
   forecastKey,
   readForecast,
@@ -127,11 +129,21 @@ export function useForecast(resort: Resort | null, elevation: Elevation = 'base'
   return { conditions, forecast, loading, error, refresh: load, lastFetchTime };
 }
 
+export function ageOf(forecast: NormalizedForecast, fetchedAt: number): Freshness {
+  return { fetchedAt, issuedAt: forecast.issuedAt ?? null };
+}
+
+function pickKeys<T>(from: Record<string, T>, keys: string[]): Record<string, T> {
+  return Object.fromEntries(keys.filter((k) => k in from).map((k) => [k, from[k]]));
+}
+
 export interface MultiForecastState {
   data: Record<string, RiderConditions>;
   errors: Record<string, string>;
   loading: boolean;
   refresh: () => void;
+  /** The oldest forecast on show, null until one has loaded. */
+  freshness: Freshness | null;
 }
 
 /**
@@ -148,6 +160,7 @@ export function useMultiForecast(
 ): MultiForecastState {
   const [data, setData] = useState<Record<string, RiderConditions>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [ages, setAges] = useState<Record<string, Freshness>>({});
   const [loading, setLoading] = useState(false);
   const requestId = useRef(0);
   const inFlight = useRef<AbortController | null>(null);
@@ -161,6 +174,7 @@ export function useMultiForecast(
       if (resorts.length === 0) {
         setData({});
         setErrors({});
+        setAges({});
         return;
       }
 
@@ -173,16 +187,21 @@ export function useMultiForecast(
       setLoading(true);
 
       const cached: Record<string, RiderConditions> = {};
+      const resultAges: Record<string, Freshness> = {};
       const pending: Resort[] = [];
 
       for (const resort of resorts) {
         const hit = force ? null : readForecast(forecastKey(resort.id, elevation));
-        if (hit) cached[resort.id] = deriveConditions(hit.forecast);
-        else pending.push(resort);
+        if (hit) {
+          cached[resort.id] = deriveConditions(hit.forecast);
+          resultAges[resort.id] = ageOf(hit.forecast, hit.timestamp);
+        } else pending.push(resort);
       }
 
       if (Object.keys(cached).length) {
         setData((prev) => ({ ...prev, ...cached }));
+        const cachedAges = { ...resultAges };
+        setAges((prev) => ({ ...prev, ...cachedAges }));
       }
 
       if (pending.length === 0) {
@@ -213,6 +232,7 @@ export function useMultiForecast(
             });
             const now = Date.now();
             results[resort.id] = deriveConditions(forecast, now);
+            resultAges[resort.id] = ageOf(forecast, now);
             writeForecast(forecastKey(resort.id, elevation), forecast, now);
           } catch (err) {
             if (isAbort(err)) return;
@@ -220,6 +240,7 @@ export function useMultiForecast(
             const stale = readForecast(forecastKey(resort.id, elevation), Infinity);
             if (stale) {
               results[resort.id] = deriveConditions(stale.forecast);
+              resultAges[resort.id] = ageOf(stale.forecast, stale.timestamp);
             } else {
               failures[resort.id] =
                 err instanceof Error ? err.message : 'Failed to load';
@@ -234,7 +255,11 @@ export function useMultiForecast(
 
       if (id !== requestId.current || controller.signal.aborted) return;
 
-      setData(results);
+      // A refresh that failed keeps what was on screen: an unattended one must
+      // not turn a good row into an error because of one dropped request.
+      const failed = Object.keys(failures);
+      setData((prev) => ({ ...pickKeys(prev, failed), ...results }));
+      setAges((prev) => ({ ...pickKeys(prev, failed), ...resultAges }));
       setErrors(failures);
       setLoading(false);
     },
@@ -248,5 +273,16 @@ export function useMultiForecast(
 
   useEffect(() => () => inFlight.current?.abort(), []);
 
-  return { data, errors, loading, refresh: () => load(true) };
+  const freshness = oldest(
+    resorts.filter((r) => data[r.id] && ages[r.id]).map((r) => ages[r.id])
+  );
+
+  // Not forced: only forecasts past the cache's hour are fetched again, and the
+  // rest are re-derived so "next 24 hours" still starts now.
+  useAutoRefresh(() => load(false), undefined, freshness?.fetchedAt ?? null);
+
+  // An error is for a resort with nothing to show, not one whose refresh failed.
+  const shownErrors = Object.fromEntries(Object.entries(errors).filter(([id]) => !data[id]));
+
+  return { data, errors: shownErrors, loading, refresh: () => load(true), freshness };
 }

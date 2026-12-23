@@ -121,7 +121,10 @@ doesn't tell your friends where you live.
   view follows the setting, including the ones that used to forget.
 - **🔗 Shareable links**: resort, elevation, view and region all live in the
   URL, so back/forward, refresh, bookmarks and the share button just work
-- **⭐ Favourites** and auto-refresh that pauses when the tab is hidden
+- **⭐ Favourites**, and every view refreshes itself, pausing when the tab is
+  hidden
+- **🕒 Honest ages**: when the forecast was *issued*, not only when the app last
+  checked. A forecast fetched a second ago can be six hours old.
 - **📹 Live webcams** for 25 major resorts, and website links for the other 669
 
 ## 🌍 Where the data comes from
@@ -213,6 +216,8 @@ lib/
   providers/             WeatherProvider implementations + routing
     nws.ts               US National Weather Service
     openMeteo.ts         Global, regional high-res model + global model merge
+    openMeteoFetch.ts    Caps simultaneous Open-Meteo requests
+    modelRun.ts          When a model's current run started
     snowModels.ts        Independent models, for the snow range
     supplement.ts        Snow depth and history for providers without them
   types.ts               Resort + the normalized SI forecast model
@@ -227,6 +232,7 @@ lib/
   units.ts               Unit-system-aware formatting
   snowVocabulary.ts      Region-specific snow terminology
   passes.ts              Ski pass metadata and filtering
+  freshness.ts           Issue and fetch ages
   snowRange.ts           How far the models disagree
   stationSnow.ts         Measured snow depth, validated and aged out
 data/passes.json         Ikon / Epic / Mountain Collective rosters
