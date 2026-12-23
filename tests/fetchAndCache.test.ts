@@ -16,6 +16,7 @@
  *   yarn test:cache
  */
 
+import { MAX_CONCURRENT, openMeteoFetch } from '../lib/providers/openMeteoFetch';
 import { strict as assert } from 'assert';
 import { fetchWithRetry } from '../lib/fetchWithRetry';
 import {
@@ -396,6 +397,45 @@ function neverResolves(init: RequestInit): Promise<Response> {
     const res = await fetchWithRetry('https://example.test/h', { maxRetries: 2 });
     assert.equal(res.ok, true);
     assert.equal(calls, 1);
+  });
+
+  await testAsync('Open-Meteo never sees more than its share at once', async () => {
+    let inFlight = 0;
+    let peak = 0;
+    const release: Array<() => void> = [];
+    global.fetch = (async () => {
+      peak = Math.max(peak, ++inFlight);
+      await new Promise<void>((r) => release.push(r));
+      inFlight--;
+      return { ok: true, status: 200 } as Response;
+    }) as unknown as typeof fetch;
+
+    const controller = new AbortController();
+    const all = Array.from({ length: 10 }, () => openMeteoFetch('https://example.test/'));
+    const cancelled = openMeteoFetch('https://example.test/', { signal: controller.signal });
+    controller.abort();
+    await assert.rejects(cancelled, (err: Error) => err.name === 'AbortError');
+
+    // A cancelled request in the queue must not cost anyone else their turn.
+    for (let done = 0; done < 10; ) {
+      await new Promise((r) => setTimeout(r, 1));
+      while (release.length) {
+        release.shift()!();
+        done++;
+      }
+    }
+    await Promise.all(all);
+    assert.equal(peak, MAX_CONCURRENT);
+    assert.equal(inFlight, 0);
+  });
+
+  await testAsync('a failed Open-Meteo request gives its place back', async () => {
+    global.fetch = (async () => {
+      throw new TypeError('offline');
+    }) as unknown as typeof fetch;
+    for (let i = 0; i < MAX_CONCURRENT + 1; i++) {
+      await assert.rejects(openMeteoFetch('https://example.test/', { maxRetries: 0 }), /offline/);
+    }
   });
 
   global.fetch = realFetch;
