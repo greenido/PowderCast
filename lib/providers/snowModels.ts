@@ -12,7 +12,7 @@
  */
 
 import type { ModelSeries, NormalizedForecast } from '@/lib/types';
-import { fetchWithRetry } from '@/lib/fetchWithRetry';
+import { openMeteoFetch } from './openMeteoFetch';
 
 const API_BASE = 'https://api.open-meteo.com/v1/forecast';
 
@@ -61,7 +61,7 @@ export async function fetchSnowModels({
   }
 
   try {
-    const res = await fetchWithRetry(`${API_BASE}?${params.toString()}`, {
+    const res = await openMeteoFetch(`${API_BASE}?${params.toString()}`, {
       signal,
       timeoutMs: TIMEOUT_MS,
       maxRetries: 0,

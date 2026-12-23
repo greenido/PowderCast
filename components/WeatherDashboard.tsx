@@ -204,7 +204,11 @@ export default function WeatherDashboard({
       )}
       <div className="flex flex-col items-center justify-center gap-2 mt-6">
         <DataFreshness
-          lastFetchTime={lastFetchTime}
+          freshness={
+            lastFetchTime === null
+              ? null
+              : { fetchedAt: lastFetchTime, issuedAt: forecast?.issuedAt ?? null }
+          }
           onRefresh={onRefresh}
           loading={loading}
         />

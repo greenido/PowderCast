@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic';
 import type { Resort } from '@/lib/types';
 import type { LatLon } from '@/lib/nearby';
 import type { RiderConditions } from '@/lib/conditions';
+import { FreshnessLine } from '@/components/DataFreshness';
 import { useMultiForecast } from '@/hooks/useForecast';
 import { calculateRideScore, getRideScoreLabel } from '@/lib/rideScore';
 import { snowLabel } from '@/lib/snowVocabulary';
@@ -48,7 +49,7 @@ export default function ComparisonDashboard({
   distances,
   origin = null,
 }: ComparisonDashboardProps) {
-  const { data, errors, loading, refresh } = useMultiForecast(resorts);
+  const { data, errors, loading, refresh, freshness } = useMultiForecast(resorts);
   const [sortBy, setSortBy] = useState<SortOption>('rideScore');
   const [showMap, setShowMap] = useState(false);
   const { units } = useUnits();
@@ -188,6 +189,8 @@ export default function ComparisonDashboard({
           </button>
         </div>
       </div>
+
+      <FreshnessLine freshness={freshness} />
 
       {showMap && resorts.length > 0 && (
         <ResortMap points={mapPoints} origin={origin} onSelectResort={onSelectResort} />

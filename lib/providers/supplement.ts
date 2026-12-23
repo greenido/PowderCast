@@ -14,7 +14,7 @@
  */
 
 import type { NormalizedForecast, HourlySeries } from '@/lib/types';
-import { fetchWithRetry } from '@/lib/fetchWithRetry';
+import { openMeteoFetch } from './openMeteoFetch';
 import { measureCoverage } from '@/lib/series';
 
 const API_BASE = 'https://api.open-meteo.com/v1/forecast';
@@ -93,7 +93,7 @@ async function requestSupplement({
     params.set('elevation', Math.round(elevationM).toString());
   }
 
-  const res = await fetchWithRetry(`${API_BASE}?${params.toString()}`, { signal });
+  const res = await openMeteoFetch(`${API_BASE}?${params.toString()}`, { signal });
   if (!res.ok) return null;
 
   const json = await res.json();

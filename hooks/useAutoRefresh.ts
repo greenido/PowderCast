@@ -37,7 +37,6 @@ export function useAutoRefresh(
       stopTimer();
       timerId = setInterval(() => {
         if (!document.hidden) {
-          console.log('[Auto-Refresh] Timer fired, refreshing weather...');
           onRefreshRef.current();
         }
       }, intervalMs);
@@ -56,10 +55,8 @@ export function useAutoRefresh(
     // Check freshness and handle visibility changes
     const handleVisibilityChange = () => {
       if (document.hidden) {
-        console.log('[Auto-Refresh] Tab backgrounded. Paused polling.');
         stopTimer();
       } else {
-        console.log('[Auto-Refresh] Tab active. Resuming polling.');
         startTimer();
 
         // Eagerly refresh on focus if data is stale
@@ -67,7 +64,6 @@ export function useAutoRefresh(
         if (lastFetch) {
           const ageMs = Date.now() - lastFetch;
           if (ageMs >= intervalMs) {
-            console.log(`[Auto-Refresh] Eagerly refreshing because data is stale (age: ${Math.round(ageMs / 1000)}s)`);
             onRefreshRef.current();
           }
         }

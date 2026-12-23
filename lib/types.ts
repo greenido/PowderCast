@@ -192,6 +192,8 @@ export interface NormalizedForecast {
   /** How much of the forward window each series covers. */
   coverage?: FieldCoverage;
   fetchedAt: number;
+  /** When the forecaster issued it. Null or absent when unknown. See lib/freshness.ts. */
+  issuedAt?: number | null;
   attribution: string;
   /** Raw upstream URL, surfaced in Pro View. */
   sourceUrl?: string;

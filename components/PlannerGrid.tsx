@@ -5,6 +5,7 @@ import { usePlanner } from '@/hooks/usePlanner';
 import { bestPerDay, scoreTone, type DayOutlook, type ResortOutlook } from '@/lib/planner';
 import { useUnits } from '@/hooks/useUnits';
 import { formatDistance, formatWind } from '@/lib/units';
+import { FreshnessLine } from '@/components/DataFreshness';
 import DaySnow, { describeDaySnow, hasSnowToShow } from '@/components/DaySnow';
 import { PassBadgeList } from '@/components/PassBadge';
 import { ArrowPathIcon } from '@heroicons/react/24/solid';
@@ -39,7 +40,7 @@ function dayNumber(timestamp: number, timezone: string): string {
  * the best day and the best mountain are visible at a glance.
  */
 export default function PlannerGrid({ resorts, title, onSelectResort, distances }: PlannerGridProps) {
-  const { outlooks, loading, errors, refresh } = usePlanner(resorts);
+  const { outlooks, loading, errors, refresh, freshness } = usePlanner(resorts);
   const { units } = useUnits();
 
   const columnDays = outlooks[0]?.days ?? [];
@@ -57,6 +58,7 @@ export default function PlannerGrid({ resorts, title, onSelectResort, distances 
             Every resort, every day, ranked by conditions. Best day per mountain is
             outlined.
           </p>
+          <FreshnessLine freshness={freshness} />
         </div>
 
         <button
