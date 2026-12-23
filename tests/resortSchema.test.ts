@@ -9,6 +9,7 @@
  *   yarn test:schema
  */
 
+import { serviceFor } from '../lib/avalanche';
 import { strict as assert } from 'assert';
 import { sanitizeResort, sanitizeResorts } from '../lib/resortSchema';
 
@@ -84,6 +85,25 @@ test('a well-formed NWS grid cell is kept', () => {
     nws_grid: { office: 'BOU', x: 40, y: 60 },
   });
   assert.deepEqual(resort!.nws_grid, { office: 'BOU', x: 40, y: 60 });
+});
+
+test('avalanche zones are kept when well formed and dropped otherwise', () => {
+  const zoneOf = (avalanche_zone: unknown) =>
+    sanitizeResort({ id: 'x', name: 'X', base_lat: 39, base_lon: -106, avalanche_zone })!
+      .avalanche_zone;
+  const us = { source: 'us', center: 'SAC', id: 2458 };
+  const eaws = { source: 'eaws', region: 'AT-07-14-01' };
+  assert.deepEqual(zoneOf(us), us);
+  assert.deepEqual(zoneOf(eaws), eaws);
+  for (const bad of [
+    { ...us, center: '../x' },
+    { ...us, id: '2458' },
+    { ...eaws, region: '../../x' },
+    { source: 'other', region: 'CH-1111' },
+    'CH-1111',
+  ]) {
+    assert.equal(zoneOf(bad), null, JSON.stringify(bad));
+  }
 });
 
 test('a malformed NWS grid cell is dropped, never put in a URL', () => {
@@ -243,6 +263,19 @@ test('nearly every resort offers at least one link out', () => {
   const linked = resorts.filter((r) => r.webcam_url || r.website_url);
   const coverage = linked.length / resorts.length;
   assert.ok(coverage > 0.9, `only ${Math.round(coverage * 100)}% of resorts link anywhere`);
+});
+
+test('every shipped avalanche zone survives validation and has a known issuer', () => {
+  const raw = require('../public/resorts.json') as Array<{ id: string; avalanche_zone: unknown }>;
+  const { resorts } = sanitizeResorts(raw);
+  const shipped = raw.filter((r) => r.avalanche_zone).length;
+  assert.ok(shipped > 500, `only ${shipped} zones: rerun scripts/build-avalanche-zones.js`);
+  assert.equal(resorts.filter((r) => r.avalanche_zone).length, shipped);
+
+  const orphans = resorts.filter(
+    (r) => r.avalanche_zone?.source === 'eaws' && !serviceFor(r.avalanche_zone.region)
+  );
+  assert.deepEqual(orphans.map((r) => r.id), []);
 });
 
 test('every shipped US resort carries an NWS grid cell', () => {

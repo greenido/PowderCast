@@ -91,6 +91,8 @@ don't talk about it.)
   `?` when the models can't agree whether it's a big one.
 - **Base depth**: settled snow already on the ground, measured where a station
   qualifies and modelled elsewhere
+- **Official warnings**: NWS storm alerts at US resorts, and the avalanche danger
+  rating from the local warning service, shown as issued and always linked
 - **Wind & aspect**: which slopes are wind-loaded (deep) and which are scoured
   (firm enough to hear coming)
 - **Firn window**: spots the overnight-freeze, daytime-thaw spring corn cycle
@@ -181,6 +183,24 @@ not use these readings.
 The hourly run is a schedule in `deploy.yml`. GitHub switches schedules off
 after 60 days without a commit; re-enable it from the Actions tab.
 
+### ⚠️ Warnings
+
+Both are fetched live by the browser, not by the hourly job, and neither touches
+the Ride Score. If a source can't be reached the page says so, because "couldn't
+check" is not "all clear".
+
+| What | Where | Source |
+|---|---|---|
+| Storm watches and warnings | US | [National Weather Service](https://www.weather.gov/alerts) |
+| Avalanche danger | US | [avalanche.org](https://avalanche.org), for the local avalanche centre |
+| Avalanche danger | Switzerland | [SLF](https://www.slf.ch) (CC BY 4.0) |
+| Avalanche danger | Tirol, South Tyrol, Trentino, Carinthia | [avalanche.report](https://avalanche.report) (CC BY 4.0) |
+| Link to the bulletin only | Rest of the Alps, Pyrenees | The local service |
+
+The last row is about licences: those services' ratings can be read by the app
+but come with no right to republish them. `lib/avalanche.ts` lists which is
+which. Re-run `yarn build:avalanche-zones` each season, as zones get redrawn.
+
 Resort data comes from [OpenSkiMap](https://openskimap.org), an open dataset
 built from OpenStreetMap that includes real piste elevations.
 
@@ -232,6 +252,8 @@ lib/
   units.ts               Unit-system-aware formatting
   snowVocabulary.ts      Region-specific snow terminology
   passes.ts              Ski pass metadata and filtering
+  avalanche.ts           Official danger ratings and who may be shown
+  stormAlerts.ts         NWS watches and warnings
   freshness.ts           Issue and fetch ages
   snowRange.ts           How far the models disagree
   stationSnow.ts         Measured snow depth, validated and aged out
@@ -321,6 +343,7 @@ Midwest Epic hills are), its upstream name changed, or it left the pass.
 | `yarn test:network` | Live contract tests (hits the network) |
 | `yarn build:resorts` | Regenerate `public/resorts.json` from OpenSkiMap |
 | `yarn build:resorts --refresh` | Re-download the source dataset first |
+| `yarn build:avalanche-zones` | Match each resort to its avalanche forecast zone |
 | `yarn build:station-snow` | Collect measured snow depth into `public/station-snow.json` (not committed) |
 | `yarn verify:passes` | Check every pass entry still matches a resort |
 | `yarn generate:icons` | Rebuild the favicon and app icons |

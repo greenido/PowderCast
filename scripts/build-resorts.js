@@ -23,6 +23,7 @@ const CACHE_PATH = path.join(__dirname, '..', '.cache', 'ski_areas.geojson');
 const OUTPUT_PATH = path.join(__dirname, '..', 'public', 'resorts.json');
 const PASSES_PATH = path.join(__dirname, '..', 'data', 'passes.json');
 const WEBCAMS_PATH = path.join(__dirname, '..', 'data', 'webcams.json');
+const AVALANCHE_ZONES_PATH = path.join(__dirname, '..', 'data', 'avalanche-zones.json');
 const NWS_GRIDS_PATH = path.join(__dirname, '..', 'data', 'nws-grids.json');
 
 const METERS_TO_FEET = 3.28084;
@@ -297,6 +298,11 @@ async function main() {
   // 404s.
   const webcams = JSON.parse(fs.readFileSync(WEBCAMS_PATH, 'utf8')).webcams;
 
+  // Matched by scripts/build-avalanche-zones.js, on the same terms.
+  const avalancheZones = fs.existsSync(AVALANCHE_ZONES_PATH)
+    ? JSON.parse(fs.readFileSync(AVALANCHE_ZONES_PATH, 'utf8')).zones
+    : {};
+
   // NWS grid cells are resolved by scripts/build-nws-grids.js, which needs the
   // resort list first. A resort new to this run has none yet and falls back to
   // a /points lookup at runtime until that script runs again.
@@ -369,6 +375,7 @@ async function main() {
       runsKm: Math.round(totalRunKm(props)),
       passes: passesFor(props.name, country, passIndex, passesFile.season),
       ...(country === 'US' ? { nws_grid: nwsGrids[id] || null } : {}),
+      avalanche_zone: avalancheZones[id] || null,
     });
   }
 
