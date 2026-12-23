@@ -12,7 +12,7 @@ import {
   parseUsZone,
   serviceFor,
 } from '../lib/avalanche';
-import { parseStormAlerts, unwrap } from '../lib/stormAlerts';
+import { alertsOnDay, formatAlertTime, parseStormAlerts, unwrap } from '../lib/stormAlerts';
 import { __resetSharedFetch } from '../lib/sharedFetch';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -196,6 +196,49 @@ const alert = (over: object = {}) => ({
       unwrap('* WHAT...Heavy snow. Winds\ngusting to 60 mph.\n\n* WHERE...Sierra\nabove 4000 feet.\n* WHEN...Now.'),
       '* WHAT...Heavy snow. Winds gusting to 60 mph.\n\n* WHERE...Sierra above 4000 feet.\n* WHEN...Now.'
     );
+  });
+
+  console.log('\nStorm alerts by planner day');
+
+  const DAYS = ['2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25', '2026-12-26'];
+  const daysOf = (over: object, timezone = 'America/Los_Angeles', now = NOW) => {
+    const parsed = parseStormAlerts({ features: [alert(over)] }, NOW);
+    return DAYS.filter((d) => alertsOnDay(parsed, d, timezone, now).length > 0).map((d) => +d.slice(8));
+  };
+
+  await test('days are counted in the resort\'s time, from first to last', () => {
+    // 10 AM Pacific on the 24th to 10 AM on the 26th.
+    const storm = { onset: '2026-12-24T18:00:00Z', ends: '2026-12-26T18:00:00Z' };
+    assert.deepEqual(daysOf(storm), [24, 25, 26]);
+    // 5 PM Pacific on the 23rd is already the 24th in UTC.
+    assert.deepEqual(daysOf({ onset: '2026-12-24T01:00:00Z', ends: '2026-12-24T03:00:00Z' }), [23]);
+  });
+
+  await test('an alert ending at midnight leaves the next day clear', () => {
+    assert.deepEqual(daysOf({ onset: '2026-12-24T18:00:00Z', ends: '2026-12-25T08:00:00Z' }), [24]);
+  });
+
+  await test('no start means now, and no end means every day after', () => {
+    assert.deepEqual(daysOf({ onset: null, ends: '2026-12-24T03:00:00Z' }), [22, 23]);
+    const open = { onset: '2026-12-25T18:00:00Z', ends: null, expires: null };
+    assert.deepEqual(daysOf(open), [25, 26]);
+  });
+
+  await test('an alert that lapses while the page is open stops being marked', () => {
+    const storm = { onset: '2026-12-23T18:00:00Z', ends: '2026-12-24T18:00:00Z' };
+    const after = Date.parse('2026-12-24T18:00:00Z');
+    assert.deepEqual(daysOf(storm, 'America/Los_Angeles', after), []);
+  });
+
+  await test('times are the resort\'s, and a start already past is left out', () => {
+    const [storm] = parseStormAlerts(
+      { features: [alert({ onset: '2026-12-24T18:00:00Z', ends: '2026-12-26T18:00:00Z' })] },
+      NOW
+    );
+    const text = (now: number) =>
+      formatAlertTime(storm, 'America/Los_Angeles', now).replace(/[\u202f\u00a0]/g, ' ');
+    assert.equal(text(NOW), ' from Thu 10 AM until Sat 10 AM');
+    assert.equal(text(Date.parse('2026-12-25T00:00:00Z')), ' until Sat 10 AM');
   });
 
   console.log('\nMatching resorts to zones');

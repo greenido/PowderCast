@@ -76,3 +76,44 @@ export async function fetchStormAlerts(
   });
   return parseStormAlerts(data, Date.now());
 }
+
+export function isActive(alert: StormAlert, now: number): boolean {
+  return alert.ends === null || alert.ends > now;
+}
+
+/** " from Thu 10 AM until Sun 10 AM", in the resort's own time. */
+export function formatAlertTime(alert: StormAlert, timezone: string, now: number): string {
+  // Formatted apart, because browsers differ on "Thu 10 AM" and "Thu, 10 AM".
+  const part = (options: Intl.DateTimeFormatOptions, ms: number) =>
+    new Intl.DateTimeFormat('en-US', { ...options, timeZone: timezone }).format(ms);
+  const format = (ms: number) => `${part({ weekday: 'short' }, ms)} ${part({ hour: 'numeric' }, ms)}`;
+
+  const from = alert.starts !== null && alert.starts > now ? ` from ${format(alert.starts)}` : '';
+  return from + (alert.ends !== null ? ` until ${format(alert.ends)}` : '');
+}
+
+/**
+ * The alerts in force at any point of a local calendar day (YYYY-MM-DD).
+ *
+ * No start means already in force, and no end means it has not been called off.
+ */
+export function alertsOnDay(
+  alerts: StormAlert[],
+  dayKey: string,
+  timezone: string,
+  now: number
+): StormAlert[] {
+  const format = new Intl.DateTimeFormat('en-CA', {
+    timeZone: timezone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  });
+  return alerts.filter((alert) => {
+    if (!isActive(alert, now)) return false;
+    const first = format.format(alert.starts ?? now);
+    // An alert ending at midnight does not touch the day that then begins.
+    const last = alert.ends === null ? null : format.format(alert.ends - 1);
+    return first <= dayKey && (last === null || dayKey <= last);
+  });
+}
