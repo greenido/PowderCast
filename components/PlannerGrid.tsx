@@ -1,6 +1,10 @@
 'use client';
 
 import type { Resort } from '@/lib/types';
+import { alertsOnDay, type StormAlert } from '@/lib/stormAlerts';
+import { useStormAlerts } from '@/hooks/useStormAlerts';
+import type { Checked } from '@/hooks/useWarnings';
+import PlannerWarnings from '@/components/PlannerWarnings';
 import { usePlanner } from '@/hooks/usePlanner';
 import { bestPerDay, scoreTone, type DayOutlook, type ResortOutlook } from '@/lib/planner';
 import { useUnits } from '@/hooks/useUnits';
@@ -9,6 +13,26 @@ import { FreshnessLine } from '@/components/DataFreshness';
 import DaySnow, { describeDaySnow, hasSnowToShow } from '@/components/DaySnow';
 import { PassBadgeList } from '@/components/PassBadge';
 import { ArrowPathIcon } from '@heroicons/react/24/solid';
+
+type AlertsByResort = Record<string, Checked<StormAlert[]>>;
+
+/** Names of the alerts covering a day, or null. */
+function dayWarning(alerts: AlertsByResort, resort: Resort, day: DayOutlook): string | null {
+  const state = alerts[resort.id];
+  if (state?.status !== 'ok') return null;
+  const events = alertsOnDay(state.value, day.dayKey, resort.timezone, Date.now()).map(
+    (a) => a.event
+  );
+  return events.length > 0 ? [...new Set(events)].join(', ') : null;
+}
+
+function WarningMark({ warning }: { warning: string }) {
+  return (
+    <span role="img" aria-label={warning} title={warning}>
+      ⚠️
+    </span>
+  );
+}
 
 interface PlannerGridProps {
   resorts: Resort[];
@@ -42,6 +66,7 @@ function dayNumber(timestamp: number, timezone: string): string {
 export default function PlannerGrid({ resorts, title, onSelectResort, distances }: PlannerGridProps) {
   const { outlooks, loading, errors, refresh, freshness } = usePlanner(resorts);
   const { units } = useUnits();
+  const alerts = useStormAlerts(resorts, freshness?.fetchedAt ?? null);
 
   const columnDays = outlooks[0]?.days ?? [];
   const timezone = outlooks[0]?.resort.timezone ?? 'UTC';
@@ -79,7 +104,16 @@ export default function PlannerGrid({ resorts, title, onSelectResort, distances 
       )}
 
       {outlooks.length > 0 && (
-        <BestPerDay outlooks={outlooks} onSelectResort={onSelectResort} units={units} />
+        <PlannerWarnings resorts={resorts} alerts={alerts} onSelectResort={onSelectResort} />
+      )}
+
+      {outlooks.length > 0 && (
+        <BestPerDay
+          outlooks={outlooks}
+          alerts={alerts}
+          onSelectResort={onSelectResort}
+          units={units}
+        />
       )}
 
       {/* On a phone the resort column is capped and the badges dropped, so
@@ -137,6 +171,7 @@ export default function PlannerGrid({ resorts, title, onSelectResort, distances 
                       key={day.dayKey}
                       day={day}
                       isBest={best?.dayKey === day.dayKey && day.score >= 45}
+                      warning={dayWarning(alerts, resort, day)}
                       units={units}
                     />
                   ))}
@@ -167,7 +202,8 @@ export default function PlannerGrid({ resorts, title, onSelectResort, distances 
       <p className="text-center text-[11px] text-gray-400">
         Snow in {units === 'metric' ? 'cm' : 'inches'}. A range is the lowest and highest of the
         models; <span className="text-amber-300">?</span> means they disagree on whether it is a
-        big day. Scores use the main forecast.
+        big day. ⚠️ marks an official weather alert that day. Scores use the main forecast and
+        ignore alerts. Avalanche danger is on each resort&apos;s own page.
       </p>
     </div>
   );
@@ -176,10 +212,12 @@ export default function PlannerGrid({ resorts, title, onSelectResort, distances 
 function DayCell({
   day,
   isBest,
+  warning,
   units,
 }: {
   day: DayOutlook;
   isBest: boolean;
+  warning: string | null;
   units: 'metric' | 'imperial';
 }) {
   // No forecast for this day: say so. A score built from absent data reads as
@@ -192,6 +230,11 @@ function DayCell({
           title="No forecast published for this day"
         >
           <div className="text-sm font-bold tabular-nums text-gray-600">–</div>
+          {warning && (
+            <div className="mt-0.5 text-[10px]">
+              <WarningMark warning={warning} />
+            </div>
+          )}
         </div>
       </td>
     );
@@ -205,7 +248,7 @@ function DayCell({
         className={`rounded-lg px-1 py-2.5 text-center sm:px-2 ${tone.bg} ${
           isBest ? 'ring-2 ring-inset ring-cyan-400/60' : ''
         }`}
-        title={`${tone.label} · score ${day.score}/100 · ${describeDaySnow(day, units)} · gusts to ${formatWind(day.maxGustMph, units)}`}
+        title={`${tone.label} · score ${day.score}/100 · ${describeDaySnow(day, units)} · gusts to ${formatWind(day.maxGustMph, units)}${warning ? ` · ${warning}` : ''}`}
       >
         <div className={`text-sm font-bold tabular-nums ${tone.text}`}>{day.score}</div>
         {hasSnowToShow(day) && (
@@ -213,9 +256,10 @@ function DayCell({
             <DaySnow day={day} units={units} tone="text-white" compact />
           </div>
         )}
-        {day.maxGustMph >= 40 && (
-          <div className="mt-0.5 text-[10px] text-orange-300" title="Wind hold risk">
-            💨
+        {(warning || day.maxGustMph >= 40) && (
+          <div className="mt-0.5 text-[10px] text-orange-300">
+            {warning && <WarningMark warning={warning} />}
+            {day.maxGustMph >= 40 && <span title="Wind hold risk">💨</span>}
           </div>
         )}
       </div>
@@ -232,10 +276,12 @@ function DayCell({
  */
 function BestPerDay({
   outlooks,
+  alerts,
   onSelectResort,
   units,
 }: {
   outlooks: ResortOutlook[];
+  alerts: AlertsByResort;
   onSelectResort: (resort: Resort) => void;
   units: 'metric' | 'imperial';
 }) {
@@ -250,6 +296,7 @@ function BestPerDay({
       <ol>
         {picks.map(({ day, resort }) => {
           const tone = scoreTone(day.score);
+          const warning = dayWarning(alerts, resort, day);
           return (
             <li key={day.dayKey} className="border-t border-white/5 first:border-t-0">
               <button
@@ -265,6 +312,11 @@ function BestPerDay({
                 <span className="min-w-0 flex-1 truncate text-sm font-semibold text-white">
                   {resort.name}
                 </span>
+                {warning && (
+                  <span className="shrink-0 text-xs">
+                    <WarningMark warning={warning} />
+                  </span>
+                )}
                 {hasSnowToShow(day) && (
                   <span className="shrink-0 text-xs font-semibold">
                     <DaySnow day={day} units={units} tone="text-cyan-300" />

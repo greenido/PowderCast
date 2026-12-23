@@ -2,15 +2,7 @@
 
 import type { Resort } from '@/lib/types';
 import type { Checked } from '@/hooks/useWarnings';
-import type { StormAlert } from '@/lib/stormAlerts';
-
-function when(ms: number, timezone: string): string {
-  return new Intl.DateTimeFormat('en-US', {
-    weekday: 'short',
-    hour: 'numeric',
-    timeZone: timezone,
-  }).format(new Date(ms));
-}
+import { formatAlertTime, type StormAlert } from '@/lib/stormAlerts';
 
 /** Official NWS alerts, above everything else on a US resort's page. */
 export default function StormAlerts({
@@ -64,8 +56,7 @@ export default function StormAlerts({
             <span className={`font-bold ${alert.severe ? 'text-red-200' : 'text-amber-200'}`}>
               ⚠️ {alert.event}
             </span>
-            {alert.starts !== null && alert.starts > now && ` from ${when(alert.starts, resort.timezone)}`}
-            {alert.ends !== null && ` until ${when(alert.ends, resort.timezone)}`}
+            {formatAlertTime(alert, resort.timezone, now)}
           </summary>
           <p className="mt-3 whitespace-pre-line text-sm text-gray-200">{alert.description}</p>
           {alert.instruction && (

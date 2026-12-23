@@ -201,6 +201,10 @@ The last row is about licences: those services' ratings can be read by the app
 but come with no right to republish them. `lib/avalanche.ts` lists which is
 which. Re-run `yarn build:avalanche-zones` each season, as zones get redrawn.
 
+The planner marks each day a storm alert covers. Avalanche danger stays on the
+resort pages: it covers only the current bulletin, and belongs with its expiry,
+issuer and advice.
+
 Resort data comes from [OpenSkiMap](https://openskimap.org), an open dataset
 built from OpenStreetMap that includes real piste elevations.
 
