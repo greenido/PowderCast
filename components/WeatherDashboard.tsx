@@ -22,6 +22,9 @@ import WindAspectCard from '@/components/WindAspectCard';
 import TodaySummary from '@/components/TodaySummary';
 import ResortWeekStrip from '@/components/ResortWeekStrip';
 import DashboardSection from '@/components/DashboardSection';
+import StormAlerts from '@/components/StormAlerts';
+import AvalancheCard from '@/components/AvalancheCard';
+import { useWarnings } from '@/hooks/useWarnings';
 import { useStationSnow } from '@/hooks/useStationSnow';
 import { useUnits } from '@/hooks/useUnits';
 import { formatSnow, formatTemp, formatWind } from '@/lib/units';
@@ -53,8 +56,12 @@ export default function WeatherDashboard({
   const { units } = useUnits();
   const stationSnow = useStationSnow(selectedResort.id, lastFetchTime);
 
+  const { alerts, avalanche } = useWarnings(selectedResort, lastFetchTime);
+
   return (
     <>
+      <StormAlerts alerts={alerts} resort={selectedResort} />
+
       {showProView ? (
         <ProView forecast={forecast} />
       ) : (
@@ -73,6 +80,8 @@ export default function WeatherDashboard({
           </div>
 
           <div className="space-y-4">
+            <AvalancheCard avalanche={avalanche} resort={selectedResort} />
+
             <AlertsSection
               snow24h={weatherData.snow24h}
               bluebirdDay={weatherData.bluebirdDay}

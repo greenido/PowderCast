@@ -74,7 +74,8 @@ export default function SnowAccumulationCard({
 
           {available ? (
             <>
-              <div className="grid grid-cols-2 gap-3 sm:gap-6">
+              {/* Wraps when a range is too wide to share the row. */}
+              <div className="flex flex-wrap gap-x-6 gap-y-3">
                 <div>
                   <Total
                     inches={snow24h}

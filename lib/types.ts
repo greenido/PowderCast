@@ -67,8 +67,14 @@ export interface Resort {
    * be the first serial round trip of every US forecast. US resorts only.
    */
   nws_grid?: NwsGrid | null;
+  /** Avalanche forecast zone, from scripts/build-avalanche-zones.js. */
+  avalanche_zone?: AvalancheZone | null;
   created_at?: string;
 }
+
+export type AvalancheZone =
+  | { source: 'us'; center: string; id: number }
+  | { source: 'eaws'; region: string };
 
 /** An NWS forecast office and grid cell, as /points/{lat},{lon} returns them. */
 export interface NwsGrid {

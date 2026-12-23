@@ -10,7 +10,7 @@
  * safe default, so one bad record costs one resort rather than the whole app.
  */
 
-import type { Resort, RegionCode, NwsGrid } from '@/lib/types';
+import type { Resort, RegionCode, NwsGrid, AvalancheZone } from '@/lib/types';
 
 const VALID_REGION_CODES: RegionCode[] = [
   'us-west',
@@ -122,6 +122,7 @@ export function sanitizeResort(raw: unknown): Resort | null {
     runsKm: isFiniteNumber(r.runsKm) ? r.runsKm : 0,
     passes: Array.isArray(r.passes) ? (r.passes as Resort['passes']) : [],
     nws_grid: sanitizeNwsGrid(r.nws_grid),
+    avalanche_zone: sanitizeAvalancheZone(r.avalanche_zone),
   };
 }
 
@@ -137,6 +138,23 @@ function sanitizeNwsGrid(value: unknown): NwsGrid | null {
   if (typeof office !== 'string' || !/^[A-Z]{3}$/.test(office)) return null;
   if (!cell(x) || !cell(y)) return null;
   return { office, x: x as number, y: y as number };
+}
+
+/** Also bound for a URL, so held to the shape of a real centre or region code. */
+function sanitizeAvalancheZone(value: unknown): AvalancheZone | null {
+  if (!value || typeof value !== 'object') return null;
+  const { source, center, id, region } = value as Record<string, unknown>;
+  if (source === 'us') {
+    return typeof center === 'string' && /^[A-Z]{2,8}$/.test(center) && Number.isInteger(id)
+      ? { source, center, id: id as number }
+      : null;
+  }
+  if (source === 'eaws') {
+    return typeof region === 'string' && /^[A-Z]{2}(-[A-Z0-9]+)+$/.test(region)
+      ? { source, region }
+      : null;
+  }
+  return null;
 }
 
 export function sanitizeResorts(data: unknown): { resorts: Resort[]; dropped: number } {
