@@ -24,7 +24,7 @@ export default function PowderAlert({ snow24h }: PowderAlertProps) {
             ❄️ POWDER ALERT! ❄️
           </div>
           <div className="text-base sm:text-lg text-white">
-            {formatSnow(snow24h, units)} of fresh snow in the last 24 hours!
+            {formatSnow(snow24h, units)} of snow expected in the next 24 hours!
           </div>
           <div className="text-xs sm:text-sm text-gray-300 mt-1 sm:mt-2">
             Get ready for epic face shots and deep turns! 🏂
