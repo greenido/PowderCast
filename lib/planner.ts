@@ -10,6 +10,7 @@ import type { NormalizedForecast, Resort } from '@/lib/types';
 import { groupByLocalDay } from '@/lib/series';
 import { mmToInches, celsiusToFahrenheit, kmhToMph } from '@/lib/unitConversion';
 import { determineSnowQuality } from '@/lib/snowLogic';
+import { snowRangeAt, type SnowRange } from '@/lib/snowRange';
 import { scoreConditions, scoreLabel } from '@/lib/scoring';
 import type { SnowQuality } from '@/lib/snowLogic';
 
@@ -19,6 +20,8 @@ export interface DayOutlook {
   /** Midday-ish timestamp, for formatting a weekday name. */
   timestamp: number;
   snowfallIn: number;
+  /** Model spread on the day's snow. Null when fewer than two models cover it. */
+  snowRange: SnowRange | null;
   maxTempF: number;
   minTempF: number;
   maxGustMph: number;
@@ -107,6 +110,7 @@ export function buildOutlook(
       dayKey: group.dayKey,
       timestamp: h.time[group.indices[Math.floor(group.indices.length / 2)]],
       snowfallIn,
+      snowRange: snowRangeAt(forecast, group.indices),
       maxTempF: temps.length ? celsiusToFahrenheit(Math.max(...temps)) : 32,
       minTempF: temps.length ? celsiusToFahrenheit(Math.min(...temps)) : 32,
       maxGustMph: gusts.length ? kmhToMph(Math.max(...gusts)) : 0,

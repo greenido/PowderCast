@@ -335,6 +335,37 @@ test('a model with no data is dropped rather than counted as zero', () => {
   );
 });
 
+test('a model that stops early is not read as forecasting no more snow', () => {
+  // ICON-D2's real shape: 49 hours, then nothing. It used to report its two
+  // days as a 7-day total and drag the low end of the range down.
+  const forecast = withEnsemble(10, 10, 168);
+  forecast.ensemble!.push({
+    model: 'short',
+    label: 'Short',
+    snowfallMm: forecast.hourly.time.map((_, i) => (i < 49 ? 10 : null)),
+  });
+  const derived = deriveConditions(forecast, NOW);
+  assert.equal(derived.snowRange24h!.models, 3, 'it covers the first day');
+  assert.equal(derived.snowRange7day!.models, 2, 'but not the week');
+  assert.ok(derived.snowRange7day!.agree);
+});
+
+test('the range always contains the headline number', () => {
+  const forecast = withEnsemble(2, 4);
+  forecast.hourly.snowfallMm = forecast.hourly.time.map((_, i) => (i < 24 ? 10 : 0));
+  const derived = deriveConditions(forecast, NOW);
+  assert.ok(derived.snowRange24h!.highIn >= derived.snow24h);
+  assert.equal(derived.snowRange24h!.models, 2, 'it is not counted as another model');
+});
+
+test('split means somebody has a big day and somebody does not', () => {
+  const split = (a: number, b: number) => deriveConditions(withEnsemble(a, b), NOW).snowRange24h!.split;
+  assert.equal(split(2, 17), true, '2in against 16in');
+  assert.equal(split(8, 14), false, '8in against 13in is a snow day either way');
+  assert.equal(split(5, 17), false, '5in against 16in is wide, but nobody has a dry day');
+  assert.equal(split(0, 2), false, '0in against 2in is not worth a warning');
+});
+
 test('a single-model forecast reports no range at all', () => {
   const forecast = withEnsemble(10, 10);
   delete forecast.ensemble;

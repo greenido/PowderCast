@@ -14,6 +14,7 @@ import {
   defaultUnitsForCountry,
   tempDelta,
   tempValue,
+  formatSnowRange,
 } from '../lib/units';
 import { snowLabel, detectFirnWindow } from '../lib/snowVocabulary';
 import { bestPerDay, buildOutlook, rankOutlooks, scoreTone } from '../lib/planner';
@@ -257,6 +258,37 @@ const testResort: Resort = {
   summit_elevation: 10000,
   webcam_url: null,
 };
+
+test('a snow range reads naturally in both systems', () => {
+  assert.equal(formatSnowRange(4, 10.2, 'imperial'), '4–10"');
+  assert.equal(formatSnowRange(4, 10.2, 'metric'), '10–26 cm');
+  assert.equal(formatSnowRange(4, 10.2, 'metric', true), '10–26');
+  assert.equal(formatSnowRange(0.02, 6, 'imperial'), '0–6"');
+  assert.equal(formatSnowRange(3.9, 4.2, 'imperial'), '4"', 'no "4–4"');
+});
+
+test('each planner day carries its own range, and the score ignores it', () => {
+  const forecast = syntheticForecast(() => ({ snowMm: 5, tempC: -10, gustKmh: 10, cloud: 80 }));
+  const plain = buildOutlook(testResort, forecast, START);
+  // One model has the storm on the first local day only; the other has nothing.
+  const firstDay = plain.days[0].dayKey;
+  const on = (t: number) => new Date(t).toISOString().slice(0, 10) === firstDay;
+  const ranged = buildOutlook(
+    testResort,
+    {
+      ...forecast,
+      ensemble: [
+        { model: 'a', label: 'A', snowfallMm: forecast.hourly.time.map((t) => (on(t) ? 20 : 5)) },
+        { model: 'b', label: 'B', snowfallMm: forecast.hourly.time.map((t) => (on(t) ? 0 : 5)) },
+      ],
+    },
+    START
+  );
+  assert.equal(plain.days[0].snowRange, null);
+  assert.equal(ranged.days[0].snowRange!.split, true);
+  assert.equal(ranged.days[1].snowRange!.agree, true);
+  assert.deepEqual(ranged.days.map((d) => d.score), plain.days.map((d) => d.score));
+});
 
 test('a powder day outscores a dry day', () => {
   const powder = buildOutlook(

@@ -150,11 +150,10 @@ export interface NarrativePeriod {
  * A single number implies a precision nobody has. Two models that both say
  * 10in is a very different decision from one saying 4in and another 16in, and
  * the second case is exactly when someone is deciding whether to drive three
- * hours. Open-Meteo returns several models in one request, so the spread is
- * free -- it just has to survive normalization.
+ * hours. See lib/providers/snowModels.ts.
  */
 export interface ModelSeries {
-  /** Provider's model id, e.g. "dwd_icon_d2". */
+  /** Provider's model id, e.g. "ecmwf_ifs". */
   model: string;
   /** Human-readable label for the UI. */
   label: string;

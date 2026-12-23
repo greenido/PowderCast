@@ -67,6 +67,10 @@ function hang(init: RequestInit): Promise<Response> {
 
 const count = (fragment: string) => requests.filter((u) => u.includes(fragment)).length;
 
+// Every load also makes two small Open-Meteo requests of its own.
+const SUPPLEMENT = 'hourly=snowfall%2Csnow_depth';
+const SNOW_MODELS = 'models=ecmwf_ifs';
+
 const HOUR = 3_600_000;
 const NOW_HOUR = Math.floor(Date.now() / HOUR) * HOUR;
 const iso = (ms: number) => new Date(ms).toISOString().replace('.000Z', '+00:00');
@@ -259,7 +263,9 @@ const MAMMOTH = { lat: 37.6395, lon: -119.0262, timezone: 'America/Los_Angeles' 
     await assert.rejects(pending, (err: Error) => err.name === 'AbortError');
     console.warn = () => {};
     assert.equal(warned, false, 'no "nws failed, falling back" for a cancel');
-    assert.equal(count('/v1/forecast?') - 1, 0, 'only the supplement hit Open-Meteo');
+    assert.equal(count(SUPPLEMENT), 1);
+    assert.equal(count(SNOW_MODELS), 1);
+    assert.equal(count('/v1/forecast?'), 2, 'only the supplement and snow models hit Open-Meteo');
   });
 
   await testAsync('the supplement starts before NWS answers', async () => {
@@ -273,7 +279,9 @@ const MAMMOTH = { lat: 37.6395, lon: -119.0262, timezone: 'America/Los_Angeles' 
     );
     const pending = fetchForecast({ ...MAMMOTH, elevationM: 2457 });
     await new Promise((r) => setTimeout(r, 10));
-    assert.equal(count('open-meteo'), 1, 'supplement requested while /points is pending');
+    assert.equal(count(SUPPLEMENT), 1, 'supplement requested while /points is pending');
+    assert.equal(count(SNOW_MODELS), 1, 'snow models requested while /points is pending');
+    assert.equal(count('open-meteo'), 2, 'and nothing else');
 
     releasePoint();
     const forecast = await pending;
@@ -290,7 +298,46 @@ const MAMMOTH = { lat: 37.6395, lon: -119.0262, timezone: 'America/Los_Angeles' 
     assert.equal(count('/points/'), 1);
     assert.equal(count('/gridpoints/REV/57,17/forecast'), 1);
     assert.equal(count('/gridpoints/REV/57,17'), 2, 'one grid + one narrative');
-    assert.equal(count('open-meteo'), 2, 'the supplement is per elevation, as it should be');
+    assert.equal(count(SUPPLEMENT), 2, 'the supplement is per elevation, as it should be');
+    assert.equal(count(SNOW_MODELS), 2, 'so are the snow models');
+    assert.equal(count('open-meteo'), 4, 'and nothing else');
+  });
+
+  console.log('\nSnow models');
+
+  /** Snowfall in cm/h per model, over the same hours as openMeteo(). */
+  const modelsBody = (perHour: Record<string, number>) => {
+    const { time } = openMeteo().hourly;
+    const hourly: Record<string, number[]> = { time };
+    for (const [model, cm] of Object.entries(perHour)) {
+      hourly[`snowfall_${model}`] = time.map(() => cm);
+    }
+    return { hourly };
+  };
+
+  await testAsync('models land on the right hours, with NWS as one of them', async () => {
+    const body = modelsBody({ ecmwf_ifs: 1, gfs_seamless: 2 });
+    // Mark the current hour, to catch the history prepend shifting the grid.
+    body.hourly.snowfall_ecmwf_ifs[body.hourly.time.indexOf(NOW_HOUR / 1000)] = 9;
+    stub(upstream((url) => (url.includes(SNOW_MODELS) ? Promise.resolve(json(body)) : null)));
+
+    const forecast = await fetchForecast({ ...MAMMOTH, elevationM: 2457 });
+    assert.deepEqual(
+      forecast.ensemble!.map((m) => m.model),
+      ['nws', 'ecmwf_ifs', 'gfs_seamless']
+    );
+    assert.ok(forecast.hourly.time[0] < NOW_HOUR, 'history was prepended');
+    const now = forecast.hourly.time.indexOf(NOW_HOUR);
+    assert.equal(forecast.ensemble![1].snowfallMm[now], 90, 'cm converted to mm, on the hour');
+    assert.equal(forecast.ensemble![1].snowfallMm[now + 1], 10);
+  });
+
+  await testAsync('losing the models costs only the range', async () => {
+    stub(upstream((url) => (url.includes(SNOW_MODELS) ? Promise.resolve(json({}, 500)) : null)));
+    const forecast = await fetchForecast({ ...MAMMOTH, elevationM: 2457 });
+    assert.equal(forecast.source, 'nws');
+    assert.equal(forecast.ensemble, undefined);
+    assert.equal(count(SNOW_MODELS), 1, 'not retried: the page is waiting');
   });
 
   console.log('\nStored NWS grid cells');
@@ -309,9 +356,9 @@ const MAMMOTH = { lat: 37.6395, lon: -119.0262, timezone: 'America/Los_Angeles' 
     stub(upstream());
     await fetchForecast({ ...STORED, elevationM: 2457 });
     assert.deepEqual(
-      requests.slice(0, 3).map((u) => (u.includes('open-meteo') ? 'om' : 'nws')).sort(),
-      ['nws', 'nws', 'om'],
-      'grid, narrative and supplement are all first-wave requests'
+      requests.slice(0, 4).map((u) => (u.includes('open-meteo') ? 'om' : 'nws')).sort(),
+      ['nws', 'nws', 'om', 'om'],
+      'grid, narrative, supplement and snow models are all first-wave requests'
     );
   });
 
